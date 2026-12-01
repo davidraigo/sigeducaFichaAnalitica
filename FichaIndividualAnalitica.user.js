@@ -1,121 +1,155 @@
 // ==UserScript==
-// @name         Ficha Individual Analítica
-// @namespace    http://tampermonkey.net/
-// @version      1.52
-// @description  Ferramentas para analisar a ficha individual do GPE/Sigeduca
-// @author       Lucas S Monteiro
-// @require https://code.jquery.com/jquery-3.6.0.min.js
-// @match        http://sigeduca.seduc.mt.gov.br/ged/hwgedteladocumento.aspx?0,25
+// @name         Ficha Individual Analítica / Boletim / Lista de Alunos v3
+// @namespace    https://github.com/davidraigo/sigeducaFichaAnalitica
+// @version      2.3
+// @description  Ferramentas para analisar a ficha individual do GPE/Sigeduca (mapa de notas com recomposição e ordem alfabética, boletim e lista de alunos)
+// @author       @davidraigo (Baseado no original de Lucas S Monteiro)
+// @homepageURL  https://github.com/davidraigo/sigeducaFichaAnalitica
+// @supportURL   https://github.com/davidraigo/sigeducaFichaAnalitica/issues
+// @downloadURL  https://raw.githubusercontent.com/davidraigo/sigeducaFichaAnalitica/main/FichaIndividualAnalitica.user.js
+// @updateURL    https://raw.githubusercontent.com/davidraigo/sigeducaFichaAnalitica/main/FichaIndividualAnalitica.user.js
+// @license      MIT
+// @require      https://code.jquery.com/jquery-3.6.0.min.js
+// @match        http://sigeduca.seduc.mt.gov.br/ged/hwgedteladocumento.aspx*
+// @match        https://sigeduca.seduc.mt.gov.br/ged/hwgedteladocumento.aspx*
 // @icon         data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==
-// @license MIT
-// @updateURL    https://github.com/lksoumon/sigeducaFichaAnalitica/raw/main/FichaIndividualAnalitica.user.js
-// @downloadURL  https://github.com/lksoumon/sigeducaFichaAnalitica/raw/main/FichaIndividualAnalitica.user.js
 // @grant        none
 // ==/UserScript==
 
+/*
+ * Projeto original: https://github.com/lksoumon/sigeducaFichaAnalitica
+ * Autor original: Lucas S Monteiro
+ * Licença: MIT
+ *
+ * Modificações deste fork:
+ * - Adicionadas linhas de 1ª e 2ª Recomposição no "Mapa de todas as notas"
+ * - Ordenação alfabética dos alunos no "Mapa de todas as notas"
+ */
+
 
 function parseTable(htmlCode) {
-  // Cria um elemento temporário para armazenar o código HTML
-     htmlCode = htmlCode.replaceAll('<span style="font-size: 10px">', "");
+    // Cria um elemento temporário para armazenar o código HTML
+    htmlCode = htmlCode.replaceAll('<span style="font-size: 10px">', "");
     htmlCode = htmlCode.replaceAll('<span style="font-family: Arial">', "");
     htmlCode = htmlCode.replaceAll('</span>', "");
     //console.log(htmlCode);
-   var tempDiv = document.createElement('div');
-  tempDiv.innerHTML = htmlCode;
+    var tempDiv = document.createElement('div');
+    tempDiv.innerHTML = htmlCode;
 
-  // Obtém a tabela dentro do elemento temporário
-  var table = tempDiv.querySelector('table');
+    // Obtém a tabela dentro do elemento temporário
+    var table = tempDiv.querySelector('table');
 
-  // Inicializa a matriz de saída
-  var outputMatrix = [];
+    // Inicializa a matriz de saída
+    var outputMatrix = [];
 
-  // Obtém todas as linhas da tabela
-  var rows = table.querySelectorAll('tr');
+    // Obtém todas as linhas da tabela
+    var rows = table.querySelectorAll('tr');
 
-  // Itera sobre cada linha
-  rows.forEach(function (row) {
-    // Inicializa uma array para armazenar os valores da linha
-    var rowValues = [];
+    // Itera sobre cada linha
+    rows.forEach(function (row) {
+        // Inicializa uma array para armazenar os valores da linha
+        var rowValues = [];
 
-    // Obtém todas as células da linha
-    var cells = row.querySelectorAll('td');
+        // Obtém todas as células da linha
+        var cells = row.querySelectorAll('td');
 
-    // Itera sobre cada célula
-    cells.forEach(function (cell) {
-      // Adiciona o valor da célula à array de valores da linha
-      rowValues.push(cell.textContent.trim());
+        // Itera sobre cada célula
+        cells.forEach(function (cell) {
+            // Adiciona o valor da célula à array de valores da linha
+            rowValues.push(cell.textContent.trim());
+        });
+
+        // Adiciona a array de valores da linha à matriz de saída
+        outputMatrix.push(rowValues);
     });
 
-    // Adiciona a array de valores da linha à matriz de saída
-    outputMatrix.push(rowValues);
-  });
-
-  return outputMatrix;
+    return outputMatrix;
 
 
 }
-function pegaCabecalho(dados){
+function pegaCabecalho(dados) {
 
     var cabecalho = []; var calcBimes = 1; var calcOdds = 1;
     //var dadosCabec = document.getElementById("content").getElementsByTagName("table")[4].getElementsByTagName("tr");
     var dadosCabec = dados;
     //console.log(dados);
-        for (let u = 0; u < dadosCabec[0].getElementsByTagName("td").length; u++) {
+    for (let u = 0; u < dadosCabec[0].getElementsByTagName("td").length; u++) {
 
-            if(dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 2){
-                cabecalho.push(dadosCabec[0].getElementsByTagName("td")[u].getElementsByTagName("span")[0].textContent.trim());
-            }
-
-            if(dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 1 && dadosCabec[0].getElementsByTagName("td")[u].colSpan==2){
-                cabecalho.push("N"+calcBimes,"F"+calcBimes);
-                calcBimes++;
-            }
-            if(dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 1 && dadosCabec[0].getElementsByTagName("td")[u].colSpan==1){
-                cabecalho.push("NR"+calcOdds);
-                calcOdds++;
-            }
-
-           // if(dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 1){
-           //     if(dadosCabec[1].getElementsByTagName("td").length % 2 === 0){
-           //         cabecalho.push("N"+calcBimes,"F"+calcBimes);
-           //     }else{
-           //         cabecalho.push("N"+calcBimes);
-           //     }
-           //     calcBimes++;
-           // }
-
-
-            //console.log(dadosCabec[0].getElementsByTagName("td")[u].getElementsByTagName("span")[0].textContent.trim());
-
+        if (dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 2) {
+            cabecalho.push(dadosCabec[0].getElementsByTagName("td")[u].getElementsByTagName("span")[0].textContent.trim());
         }
+
+        if (dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 1 && dadosCabec[0].getElementsByTagName("td")[u].colSpan == 2) {
+            cabecalho.push("N" + calcBimes, "F" + calcBimes);
+            calcBimes++;
+        }
+        if (dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 1 && dadosCabec[0].getElementsByTagName("td")[u].colSpan == 1) {
+            cabecalho.push("NR" + calcOdds);
+            calcOdds++;
+        }
+
+        // if(dadosCabec[0].getElementsByTagName("td")[u].rowSpan == 1){
+        //     if(dadosCabec[1].getElementsByTagName("td").length % 2 === 0){
+        //         cabecalho.push("N"+calcBimes,"F"+calcBimes);
+        //     }else{
+        //         cabecalho.push("N"+calcBimes);
+        //     }
+        //     calcBimes++;
+        // }
+
+
+        //console.log(dadosCabec[0].getElementsByTagName("td")[u].getElementsByTagName("span")[0].textContent.trim());
+
+    }
     //console.log(cabecalho);
     return cabecalho;
 }
-function coletarDados(){
+function coletarDados() {
     var infoCabecalho = pegaCabecalho(document.getElementById("content").getElementsByTagName("table")[4].getElementsByTagName("tr"));
     infoCabecalho.shift();
-    //console.log(infoCabecalho);
 
-
-    var output = {'dadosTurma':{},'alunos':{},'materias':[]};
-    var tabelas =$('[id=content]');
+    var output = { 'dadosTurma': {}, 'alunos': {}, 'materias': [] };
+    var tabelas = $('[id=content]');
     var escola = tabelas[0].getElementsByTagName("table")[2].getElementsByTagName("span")[2].textContent;
     var dadosTurma = document.getElementById("content").getElementsByTagName("p")[5].textContent;
 
-    var aluno = document.getElementById("content").getElementsByTagName("table")[3].getElementsByTagName("span")[2].textContent.trim();
-    var codigo = document.getElementById("content").getElementsByTagName("table")[3].getElementsByTagName("span")[24].textContent.trim();
-    var matricula = document.getElementById("content").getElementsByTagName("table")[3].getElementsByTagName("span")[24].textContent.trim();
-    var faltJust = document.getElementById("content").getElementsByTagName("table")[5].getElementsByTagName("span")[8].textContent.trim();
-    var nascimento = document.getElementById("content").getElementsByTagName("table")[3].getElementsByTagName("span")[20].textContent.trim();
+    // --- NOVA FUNÇÃO PARA EXTRAIR DADOS COM SEGURANÇA ---
+    function extrairDadoPorRotulo(tabela, rotulo) {
+        let spans = tabela.getElementsByTagName("span");
+        for (let i = 0; i < spans.length; i++) {
+            if (spans[i].textContent.trim() === rotulo) {
+                // O dado geralmente está no span seguinte ou no textContent do elemento pai
+                let pai = spans[i].parentElement;
+                if (pai.tagName === 'STRONG') {
+                    pai = pai.parentElement;
+                }
+                let textoCompleto = pai.textContent.trim();
+                return textoCompleto.replace(rotulo, '').trim();
+            }
+        }
+        return "N/A"; // Retorna N/A se não encontrar para não quebrar o código
+    }
 
+    var tabelaAlunoInfo = document.getElementById("content").getElementsByTagName("table")[3];
 
-    var spans = document.getElementById("content").getElementsByTagName("p")[6].getElementsByTagName("span");
-    var obs = spans[spans.length - 1].textContent.trim();
+    // --- EXTRAÇÃO ATUALIZADA ---
+    var aluno = extrairDadoPorRotulo(tabelaAlunoInfo, "NOME DO ALUNO:");
+    var codigo = extrairDadoPorRotulo(tabelaAlunoInfo, "CÓDIGO:");
+    var matricula = extrairDadoPorRotulo(tabelaAlunoInfo, "DATA DE MATRÍCULA:");
+    var nascimento = extrairDadoPorRotulo(tabelaAlunoInfo, "DATA DE NASCIMENTO:");
+    var naturalidade = extrairDadoPorRotulo(tabelaAlunoInfo, "NATURALIDADE:");
+    var mae = extrairDadoPorRotulo(tabelaAlunoInfo, "FILIAÇÃO 1:");
+    var pai = extrairDadoPorRotulo(tabelaAlunoInfo, "FILIAÇÃO 2:");
 
+    var tabelaResumo = document.getElementById("content").getElementsByTagName("table")[5];
+    var faltJust = extrairDadoPorRotulo(tabelaResumo, "Total de Faltas Justificadas(Atestado Médico):");
+    if (faltJust === "N/A") faltJust = extrairDadoPorRotulo(tabelaResumo, "Faltas Justificadas:");
+    if (faltJust === "N/A") faltJust = "0";
 
+    var spansObs = document.getElementById("content").getElementsByTagName("p")[6].getElementsByTagName("span");
+    var obs = spansObs[spansObs.length - 1].textContent.trim();
 
-    output['alunos'][codigo] = {'notas':{},'resultado':'','dadosAluno':{'nome':aluno,'matricula':matricula,'totalFaltas':0,'faltasJust':faltJust,'nascimento':nascimento,'obs':obs}};
-
+    output['alunos'][codigo] = { 'notas': {}, 'resultado': '', 'dadosAluno': { 'nome': aluno, 'matricula': matricula, 'totalFaltas': 0, 'faltasJust': faltJust, 'nascimento': nascimento, 'obs': obs, 'naturalidade': naturalidade, 'mae': mae, 'pai': pai } };
 
     var infos = dadosTurma.split("\n");
     var serie = infos[0].split(">");
@@ -131,8 +165,6 @@ function coletarDados(){
     turma = turma.trim();
     ano = ano.trim();
     serie = serie.trim();
-    //var codigo = document.getElementById("content").getElementsByTagName("table")[3].getElementsByTagName("span")[26].textContent;
-    //console.log(turno);console.log(turma);console.log(serie);
 
     output["dadosTurma"]["serie"] = serie;
     output["dadosTurma"]["turma"] = turma;
@@ -140,131 +172,122 @@ function coletarDados(){
     output["dadosTurma"]["ano"] = ano;
     output["dadosTurma"]["escola"] = escola.split(" - ")[0].trim();
     output["dadosTurma"]["nomeEscola"] = escola.split(" - ")[1].trim();
-    output['alunos'][codigo]['resultado'] = document.getElementById("content").getElementsByTagName("table")[5].getElementsByTagName("span")[14].textContent.trim();
 
+    // --- CORREÇÃO DA EXTRAÇÃO DA SITUAÇÃO (RESULTADO) ---
+    var resPrincipal = extrairDadoPorRotulo(document.getElementById("content").getElementsByTagName("table")[5], "Resultado:");
+    if (resPrincipal === "N/A") resPrincipal = extrairDadoPorRotulo(document.getElementById("content").getElementsByTagName("table")[5], "Resultado");
+    output['alunos'][codigo]['resultado'] = resPrincipal;
 
     let result = parseTable(document.getElementById("content").getElementsByTagName("table")[4].outerHTML);
-    //console.log(result);
-
-    //console.log([...result[1]]);
 
     var compara = 0;
     for (let i = 0; i < result.length; i++) {
         compara = 0;
         let qtdN = result[1].filter(v => String(v).trim() == "N").length;
-        let qtdC = result[1].filter(v =>String(v).trim() == "C").length;
+        let qtdC = result[1].filter(v => String(v).trim() == "C").length;
         let qtdNC = result[1].filter(v => String(v).trim() == "N/C").length;
 
-        compara= result[0].length + result[1].length - qtdN - qtdC - qtdNC;
-        //compara= result[0].length + (result[1].length / 2);
+        compara = result[0].length + result[1].length - qtdN - qtdC - qtdNC;
         compara = Math.floor(compara);
 
-
-        if(i==0 || i==1){
+        if (i == 0 || i == 1) {
             continue;
         }
-        //console.log(result[i].length,compara);
 
-        if(result[i].length == compara){
+        if (result[i].length == compara) {
             result[i].shift();
         }
 
-
-
-        // ---- [result[i][0] é a materia de cada linha --------
         output.alunos[codigo].notas[result[i][0]] = {};
         if (!output['materias'].includes(result[i][0])) {
             output['materias'].push(result[i][0]);
         }
 
-
-        //console.log(result[i]);console.log(infoCabecalho);
         for (let j = 1; j < result[i].length; j++) {
             output.alunos[codigo].notas[result[i][0]][infoCabecalho[j]] = result[i][j];
-            if(infoCabecalho[j] == "TF"){
-                    output['alunos'][codigo]['dadosAluno']['totalFaltas'] = output['alunos'][codigo]['dadosAluno']['totalFaltas'] + Number(result[i][j]);
+            if (infoCabecalho[j] == "TF") {
+                output['alunos'][codigo]['dadosAluno']['totalFaltas'] = output['alunos'][codigo]['dadosAluno']['totalFaltas'] + Number(result[i][j]);
             }
         }
-
-        //output['alunos'][codigo]['notas'].push(result[i]);
     }
     //---------------------------------- roda os demais -------------------------------------
     for (let k = 1; k < tabelas.length; k++) {
         result = parseTable(tabelas[k].getElementsByTagName("table")[4].outerHTML);
 
-
         infoCabecalho = pegaCabecalho(tabelas[k].getElementsByTagName("table")[4].getElementsByTagName("tr"));
         infoCabecalho.shift();
 
-        //console.log(result);
-        //console.log(tabelas[k]);
-        codigo = tabelas[k].getElementsByTagName("table")[3].getElementsByTagName("span")[24].textContent.trim();
-        aluno = tabelas[k].getElementsByTagName("table")[3].getElementsByTagName("span")[2].textContent.trim();
-        matricula = tabelas[k].getElementsByTagName("table")[3].getElementsByTagName("span")[24].textContent.trim();
-        faltJust = tabelas[k].getElementsByTagName("table")[5].getElementsByTagName("span")[8].textContent.trim();
-        nascimento = tabelas[k].getElementsByTagName("table")[3].getElementsByTagName("span")[20].textContent.trim();
+        let tabelaAlunoInfoLoop = tabelas[k].getElementsByTagName("table")[3];
 
-        spans = tabelas[k].getElementsByTagName("p")[6].getElementsByTagName("span");
-        obs = spans[spans.length - 1].textContent.trim();
+        // --- EXTRAÇÃO ATUALIZADA NO LOOP ---
+        codigo = extrairDadoPorRotulo(tabelaAlunoInfoLoop, "CÓDIGO:");
+        aluno = extrairDadoPorRotulo(tabelaAlunoInfoLoop, "NOME DO ALUNO:");
+        matricula = extrairDadoPorRotulo(tabelaAlunoInfoLoop, "DATA DE MATRÍCULA:");
+        nascimento = extrairDadoPorRotulo(tabelaAlunoInfoLoop, "DATA DE NASCIMENTO:");
+        var naturalidadeLoop = extrairDadoPorRotulo(tabelaAlunoInfoLoop, "NATURALIDADE:");
+        var maeLoop = extrairDadoPorRotulo(tabelaAlunoInfoLoop, "FILIAÇÃO 1:");
+        var paiLoop = extrairDadoPorRotulo(tabelaAlunoInfoLoop, "FILIAÇÃO 2:");
 
+        var tabelaResumoLoop = tabelas[k].getElementsByTagName("table")[5];
+        faltJust = extrairDadoPorRotulo(tabelaResumoLoop, "Total de Faltas Justificadas(Atestado Médico):");
+        if (faltJust === "N/A") faltJust = extrairDadoPorRotulo(tabelaResumoLoop, "Faltas Justificadas:");
+        if (faltJust === "N/A") faltJust = "0";
 
-        //console.log(codigo);
-        if( output['alunos'][codigo] ){}else{
-            output['alunos'][codigo] = {'notas':{},'resultado':'','dadosAluno':{'nome':aluno,'matricula':matricula,'totalFaltas':0,'faltasJust':faltJust,'nascimento':nascimento,'obs':obs}};
+        let spansObsLoop = tabelas[k].getElementsByTagName("p")[6].getElementsByTagName("span");
+        obs = spansObsLoop[spansObsLoop.length - 1].textContent.trim();
+
+        if (output['alunos'][codigo]) { } else {
+            output['alunos'][codigo] = { 'notas': {}, 'resultado': '', 'dadosAluno': { 'nome': aluno, 'matricula': matricula, 'totalFaltas': 0, 'faltasJust': faltJust, 'nascimento': nascimento, 'obs': obs, 'naturalidade': naturalidadeLoop, 'mae': maeLoop, 'pai': paiLoop } };
         }
         compara = 0;
         for (let i = 0; i < result.length; i++) {
-            //compara= result[0].length + (result[1].length / 2);
             let qtdN = result[1].filter(v => String(v).trim() == "N").length;
-            let qtdC = result[1].filter(v =>String(v).trim() == "C").length;
+            let qtdC = result[1].filter(v => String(v).trim() == "C").length;
             let qtdNC = result[1].filter(v => String(v).trim() == "N/C").length;
 
-            compara= result[0].length + result[1].length - qtdN - qtdC - qtdNC;
-            //compara= result[0].length + (result[1].length / 2);
+            compara = result[0].length + result[1].length - qtdN - qtdC - qtdNC;
             compara = Math.floor(compara);
 
-            if(i==0 || i==1){
+            if (i == 0 || i == 1) {
                 continue;
             }
-            compara = Math.floor(compara); //console.log(result[i].length,compara);
-            if(result[i].length == compara){//console.log('foi');
+            compara = Math.floor(compara);
+            if (result[i].length == compara) {
                 result[i].shift();
             }
-            output['alunos'][codigo]['resultado'] = tabelas[k].getElementsByTagName("table")[5].getElementsByTagName("span")[14].textContent.trim();
 
+            // --- CORREÇÃO DA EXTRAÇÃO DA SITUAÇÃO (RESULTADO) NO LOOP ---
+            let resLoop = extrairDadoPorRotulo(tabelas[k].getElementsByTagName("table")[5], "Resultado:");
+            if (resLoop === "N/A") resLoop = extrairDadoPorRotulo(tabelas[k].getElementsByTagName("table")[5], "Resultado");
+            output['alunos'][codigo]['resultado'] = resLoop;
 
             output.alunos[codigo].notas[result[i][0]] = {};
             if (!output['materias'].includes(result[i][0])) {
                 output['materias'].push(result[i][0]);
             }
-            //console.log(result[i]);console.log(infoCabecalho);
             for (let j = 1; j < result[i].length; j++) {
                 output.alunos[codigo].notas[result[i][0]][infoCabecalho[j]] = result[i][j];
 
-                if(infoCabecalho[j] == "TF"){
+                if (infoCabecalho[j] == "TF") {
                     output['alunos'][codigo]['dadosAluno']['totalFaltas'] = output['alunos'][codigo]['dadosAluno']['totalFaltas'] + Number(result[i][j]);
                 }
-
             }
-
-
-            //output['alunos'][codigo]['notas'].push(result[i]);
         }
     }
 
     return output;
 }
-function MapaDeNotas(dataArray,item,titulo) {
+function MapaDeNotas(dataArray, item, titulo) {
     // Abrir uma nova janela
     var windowFeatures = 'width=${screenWidth},height=${screenHeight}';
-    var novaJanela = window.open('', '_blank',windowFeatures);
+    var novaJanela = window.open('', '_blank', windowFeatures);
 
-    let porcentagemDisciplina =[];
-    var stringas = ['AVC','INT','BAS','-'];
-    var corStringas={'AVC':'#baf235','INT':'#f2a735','BAS':'#f72525','-':'#919bab'};
-    var corNotas=['#f72525','#f72525','#f72525','#f73e25','#f73e25','#f73e25','#b3f538','#b3f538','#94f51d','#94f51d','#94f51d'];
-    var resultadoStringas = ['TRANSF. ESCOLA - MAT. PROGRE. PARC.','TRANSF. ESCOLA - MAT. EXTRAORD.','RECLASSIFICADO','APROVADO','REPROVADO','REPROVADO POR FALTA','TRANSFERIDO DA ESCOLA','TRANSFERIDO DA TURMA','PROGRESSÃO PARCIAL','MATRÍCULA EXTRAORDINÁRIA','AFASTADO POR DESISTÊNCIA','EM PROGRESSÃO'];
-    var corResultado={'TRANSF. ESCOLA - MAT. PROGRE. PARC.':'#919bab','TRANSF. ESCOLA - MAT. EXTRAORD.':'#919bab','RECLASSIFICADO':'#919bab','AFASTADO POR DESISTÊNCIA':'#f28e30','MATRÍCULA EXTRAORDINÁRIA':'#d9d168','APROVADO':'#5665db','REPROVADO':'#cc5718','REPROVADO POR FALTA':'#cc5718','TRANSFERIDO DA ESCOLA':'#919bab','TRANSFERIDO DA TURMA':'#919bab','PROGRESSÃO PARCIAL':'#6cbfcc','EM PROGRESSÃO':'#6cbfcc'}
+    let porcentagemDisciplina = [];
+    var stringas = ['AVC', 'INT', 'BAS', '-'];
+    var corStringas = { 'AVC': '#baf235', 'INT': '#f2a735', 'BAS': '#f72525', '-': '#919bab' };
+    var corNotas = ['#f72525', '#f72525', '#f72525', '#f73e25', '#f73e25', '#f73e25', '#b3f538', '#b3f538', '#94f51d', '#94f51d', '#94f51d'];
+    var resultadoStringas = ['TRANSF. ESCOLA - MAT. PROGRE. PARC.', 'TRANSF. ESCOLA - MAT. EXTRAORD.', 'RECLASSIFICADO', 'APROVADO', 'REPROVADO', 'REPROVADO POR FALTA', 'TRANSFERIDO DA ESCOLA', 'TRANSFERIDO DA TURMA', 'PROGRESSÃO PARCIAL', 'MATRÍCULA EXTRAORDINÁRIA', 'AFASTADO POR DESISTÊNCIA', 'EM PROGRESSÃO'];
+    var corResultado = { 'TRANSF. ESCOLA - MAT. PROGRE. PARC.': '#919bab', 'TRANSF. ESCOLA - MAT. EXTRAORD.': '#919bab', 'RECLASSIFICADO': '#919bab', 'AFASTADO POR DESISTÊNCIA': '#f28e30', 'MATRÍCULA EXTRAORDINÁRIA': '#d9d168', 'APROVADO': '#5665db', 'REPROVADO': '#cc5718', 'REPROVADO POR FALTA': '#cc5718', 'TRANSFERIDO DA ESCOLA': '#919bab', 'TRANSFERIDO DA TURMA': '#919bab', 'PROGRESSÃO PARCIAL': '#6cbfcc', 'EM PROGRESSÃO': '#6cbfcc' }
 
     var tabelaHTML = `
   <style type="text/css">
@@ -275,7 +298,7 @@ function MapaDeNotas(dataArray,item,titulo) {
 `;
 
 
-    tabelaHTML += '<h3 style="text-align:center;">'+titulo+' - '+dataArray.dadosTurma.turma+' '+dataArray.dadosTurma.turno+'</h3>';
+    tabelaHTML += '<h3 style="text-align:center;">' + titulo + ' - ' + dataArray.dadosTurma.turma + ' ' + dataArray.dadosTurma.turno + '</h3>';
 
     tabelaHTML += '<table border="1"><thead><tr>';
     tabelaHTML += '<th>Codigo</th><th>nome</th><th>Situa.</th>';
@@ -300,70 +323,68 @@ function MapaDeNotas(dataArray,item,titulo) {
     tabelaHTML += '<th class="rotate"><div><span>Qtde. Notas abaixo da média</span></div></th>';
     tabelaHTML += '</tr></thead><tbody>';
 
-    Object.entries(dataArray.alunos)
-        .sort((a, b) => a[1].dadosAluno.nome.localeCompare(b[1].dadosAluno.nome, 'pt', { sensitivity: 'base' }))
-        .forEach(function eachKey([cod, value]) {
-
-//    Object.keys(dataArray.alunos)
-//        .forEach(function eachKey(cod) {//console.log(dataArray.alunos[cod]);
-        var faltaTotal = 0;
-        tabelaHTML += '<tr>';
-        tabelaHTML += '<td>' + cod + '</td>';
-        tabelaHTML += '<td>' + dataArray.alunos[cod].dadosAluno.nome + '</td>';
-        var corRes = 'white';
-        if (resultadoStringas.includes(dataArray.alunos[cod].resultado)) {
-            //alert('foi');
-            corRes = corResultado[dataArray.alunos[cod].resultado];
-        }else{corRes = 'white';}
-
-        let qtdeVermelha = 0;
-
-         tabelaHTML += '<td style="text-align:center;background-color: '+corRes+'">' +  dataArray.alunos[cod].resultado + '</td>';
-        var not = 0; var cor = '';
-         for (var i = 0; i < dataArray.materias.length; i++) {
-              var Valor = '';//console.log(dataArray.alunos[cod].notas[dataArray.materias[i]]);
-             if(dataArray.alunos[cod].notas[dataArray.materias[i]] == undefined){
-                 Valor = '-';
-             }else{
-                 faltaTotal += Number(dataArray.alunos[cod].notas[dataArray.materias[i]].TF);
-                  if(dataArray.alunos[cod].notas[dataArray.materias[i]][item] == undefined){
-                      Valor = '-';
-                  }else{
-                      Valor = dataArray.alunos[cod].notas[dataArray.materias[i]][item];
 
 
-                  }
-                 //console.log(item,  dataArray.alunos[cod].notas[dataArray.materias[i]]['N1']   );
-             }
+    Object.keys(dataArray.alunos)
+        .forEach(function eachKey(cod) {//console.log(dataArray.alunos[cod]);
+            var faltaTotal = 0;
+            tabelaHTML += '<tr>';
+            tabelaHTML += '<td>' + cod + '</td>';
+            tabelaHTML += '<td>' + dataArray.alunos[cod].dadosAluno.nome + '</td>';
+            var corRes = 'white';
+            if (resultadoStringas.includes(dataArray.alunos[cod].resultado)) {
+                //alert('foi');
+                corRes = corResultado[dataArray.alunos[cod].resultado];
+            } else { corRes = 'white'; }
+
+            let qtdeVermelha = 0;
+
+            tabelaHTML += '<td style="text-align:center;background-color: ' + corRes + '">' + dataArray.alunos[cod].resultado + '</td>';
+            var not = 0; var cor = '';
+            for (var i = 0; i < dataArray.materias.length; i++) {
+                var Valor = '';//console.log(dataArray.alunos[cod].notas[dataArray.materias[i]]);
+                if (dataArray.alunos[cod].notas[dataArray.materias[i]] == undefined) {
+                    Valor = '-';
+                } else {
+                    faltaTotal += Number(dataArray.alunos[cod].notas[dataArray.materias[i]].TF);
+                    if (dataArray.alunos[cod].notas[dataArray.materias[i]][item] == undefined) {
+                        Valor = '-';
+                    } else {
+                        Valor = dataArray.alunos[cod].notas[dataArray.materias[i]][item];
 
 
-             if (stringas.includes(Valor)) {
-                 cor = corStringas[Valor];
-                 not = Valor;
-             } else {
-                 var cc = parseFloat(Valor);
-                 not = cc.toFixed(1);
-                 cc = Math.round(cc);
-                 cor = corNotas[cc];
-
-                 if(cc<6){
-                      qtdeVermelha ++;
-                      porcentagemDisciplina[i]++;
-                      }
-             }
+                    }
+                    //console.log(item,  dataArray.alunos[cod].notas[dataArray.materias[i]]['N1']   );
+                }
 
 
-             tabelaHTML += '<td style="text-align:center;background-color: '+cor+'">' + Valor + '</td>';
-         }
-        tabelaHTML += '<td style="text-align:center;background-color: '+'white'+'">' +( faltaTotal - Number(dataArray.alunos[cod].dadosAluno.faltasJust) )+ '</td>';
+                if (stringas.includes(Valor)) {
+                    cor = corStringas[Valor];
+                    not = Valor;
+                } else {
+                    var cc = parseFloat(Valor);
+                    not = cc.toFixed(1);
+                    cc = Math.round(cc);
+                    cor = corNotas[cc];
 
-        let corQtdeVermelha = 'white';
-        if(qtdeVermelha > 0 && qtdeVermelha <= 4 ){corQtdeVermelha = 'yellow';}
-        if(qtdeVermelha > 4 ){corQtdeVermelha = 'red';}
+                    if (cc < 6) {
+                        qtdeVermelha++;
+                        porcentagemDisciplina[i]++;
+                    }
+                }
 
-        tabelaHTML += '<td style="text-align:center;background-color: '+corQtdeVermelha+'">' +( qtdeVermelha )+ '</td>';
-        tabelaHTML += '</tr>';
-    });
+
+                tabelaHTML += '<td style="text-align:center;background-color: ' + cor + '">' + Valor + '</td>';
+            }
+            tabelaHTML += '<td style="text-align:center;background-color: ' + 'white' + '">' + (faltaTotal - Number(dataArray.alunos[cod].dadosAluno.faltasJust)) + '</td>';
+
+            let corQtdeVermelha = 'white';
+            if (qtdeVermelha > 0 && qtdeVermelha <= 4) { corQtdeVermelha = 'yellow'; }
+            if (qtdeVermelha > 4) { corQtdeVermelha = 'red'; }
+
+            tabelaHTML += '<td style="text-align:center;background-color: ' + corQtdeVermelha + '">' + (qtdeVermelha) + '</td>';
+            tabelaHTML += '</tr>';
+        });
 
     const porcentagens = porcentagemDisciplina.map(valor => Math.round((valor / Object.keys(dataArray.alunos).length) * 100) + "%");
 
@@ -373,13 +394,13 @@ function MapaDeNotas(dataArray,item,titulo) {
     tabelaHTML += '<td style="text-align:center;">por disciplina</td>';
     for (const p of porcentagens) {
         //console.log(p);
-        tabelaHTML += '<td style="text-align:center;background-color: '+'white'+'">' + p + '</td>';
+        tabelaHTML += '<td style="text-align:center;background-color: ' + 'white' + '">' + p + '</td>';
     }
 
-        tabelaHTML += '</tbody></table>';
+    tabelaHTML += '</tbody></table>';
 
-        // Adicionar tabela ao conteúdo da nova janela
-        novaJanela.document.write(tabelaHTML);
+    // Adicionar tabela ao conteúdo da nova janela
+    novaJanela.document.write(tabelaHTML);
 
 
 
@@ -391,12 +412,12 @@ function MapaDeNotas(dataArray,item,titulo) {
 function MapaDeTodasNotas(dataArray) {
     // Abrir uma nova janela
     var windowFeatures = 'width=${screenWidth},height=${screenHeight}';
-    var novaJanela = window.open('', '_blank',windowFeatures);
+    var novaJanela = window.open('', '_blank', windowFeatures);
 
 
-    var stringas = ['AVC','INT','BAS','-'];
-    var corStringas={'AVC':'#baf235','INT':'#f2a735','BAS':'#f72525','-':'#919bab'};
-    var corNotas=['#f72525','#f72525','#f72525','#f72525','#f72525','#f73e25','#f2a735','#b3f538','#b3f538','#baf235','#94f51d'];
+    var stringas = ['AVC', 'INT', 'BAS', '-'];
+    var corStringas = { 'AVC': '#baf235', 'INT': '#f2a735', 'BAS': '#f72525', '-': '#919bab' };
+    var corNotas = ['#f72525', '#f72525', '#f72525', '#f72525', '#f72525', '#f73e25', '#f2a735', '#b3f538', '#b3f538', '#baf235', '#94f51d'];
 
 
     var tabelaHTML = `
@@ -408,7 +429,7 @@ function MapaDeTodasNotas(dataArray) {
 `;
 
 
-    tabelaHTML += '<h3 style="text-align:center;"> Notas de todos os bimestres - '+dataArray.dadosTurma.turma+' '+dataArray.dadosTurma.turno+'</h3>';
+    tabelaHTML += '<h3 style="text-align:center;"> Notas de todos os bimestres - ' + dataArray.dadosTurma.turma + ' ' + dataArray.dadosTurma.turno + '</h3>';
 
     tabelaHTML += '<table border="1"><thead><tr>';
     tabelaHTML += '<th>Codigo</th><th>nome</th><th>Situa.</th><th>Bim.</th>';
@@ -431,83 +452,102 @@ function MapaDeTodasNotas(dataArray) {
     tabelaHTML += '<th class="rotate"><div><span>Total Faltas confirmadas</span></div></th>';
     tabelaHTML += '</tr></thead><tbody>';
 
-    Object.keys(dataArray.alunos).forEach(function eachKey(cod) {
+    function formatarCelulaNota(valor, isRecomposicao) {
+        if (isRecomposicao && (valor === '-' || valor === '' || valor === undefined)) {
+            return '<td style="text-align:center;background-color: white"></td>';
+        }
+
+        var cor = 'white';
+        if (stringas.includes(valor)) {
+            cor = corStringas[valor];
+        } else {
+            var cc = parseFloat(String(valor).replace(',', '.'));
+            cc = Math.floor(cc);
+            cor = corNotas[cc] || 'white';
+        }
+
+        return '<td style="text-align:center;background-color: ' + cor + '">' + valor + '</td>';
+    }
+
+    var linhasAluno = [
+        { rotulo: '1ºbim', chave: 'N1', tipo: 'bim' },
+        { rotulo: '2ºbim', chave: 'N2', tipo: 'bim' },
+        { rotulo: '1ºRec', chave: 'NR1', tipo: 'rec' },
+        { rotulo: '3ºbim', chave: 'N3', tipo: 'bim' },
+        { rotulo: '4ºbim', chave: 'N4', tipo: 'bim' },
+        { rotulo: '2ºRec', chave: 'NR2', tipo: 'rec' },
+        { rotulo: 'Média', tipo: 'media' },
+        { rotulo: 'P/Aprov.', tipo: 'aprov' }
+    ];
+
+    var codigosOrdenados = Object.keys(dataArray.alunos).sort(function (a, b) {
+        var nomeA = (dataArray.alunos[a].dadosAluno.nome || '').trim();
+        var nomeB = (dataArray.alunos[b].dadosAluno.nome || '').trim();
+        return nomeA.localeCompare(nomeB, 'pt', { sensitivity: 'base' });
+    });
+
+    codigosOrdenados.forEach(function eachKey(cod) {
         var faltaTotal = 0;
-        var spawn;
+        for (var m = 0; m < dataArray.materias.length; m++) {
+            var notasMat = dataArray.alunos[cod].notas[dataArray.materias[m]];
+            if (notasMat !== undefined && notasMat.TF !== undefined && !isNaN(notasMat.TF)) {
+                faltaTotal += Number(notasMat.TF);
+            }
+        }
+
+        var spawn = 'rowspan="' + linhasAluno.length + '"';
         var mediaano = new Array(dataArray.materias.length).fill(0); // Inicializar a média anual com 0 para todas as matérias
 
-        for (var k = 1; k <= 6; k++) {
+        for (var l = 0; l < linhasAluno.length; l++) {
+            var linha = linhasAluno[l];
             tabelaHTML += '<tr>';
-            if (k == 1) {
-                spawn = 'rowspan="6"';
+
+            if (l === 0) {
                 tabelaHTML += '<td ' + spawn + ' >' + cod + '</td>';
                 tabelaHTML += '<td ' + spawn + '>' + dataArray.alunos[cod].dadosAluno.nome + '</td>';
                 tabelaHTML += '<td ' + spawn + '>' + dataArray.alunos[cod].resultado + '</td>';
-            } else {
-                spawn = '';
             }
 
-            if (k < 5) {
-                tabelaHTML += '<td>' + k + 'ºbim</td>';
-                var cor = '';
+            tabelaHTML += '<td>' + linha.rotulo + '</td>';
 
+            if (linha.tipo === 'bim' || linha.tipo === 'rec') {
                 for (var i = 0; i < dataArray.materias.length; i++) {
-                    var Valor = '';
+                    var notasMateria = dataArray.alunos[cod].notas[dataArray.materias[i]];
+                    var Valor = (notasMateria == undefined || notasMateria[linha.chave] == undefined)
+                        ? '-'
+                        : notasMateria[linha.chave];
 
-                    if (dataArray.alunos[cod].notas[dataArray.materias[i]] == undefined) {
-                        Valor = '-';
-                    } else {
-                        faltaTotal += Number(dataArray.alunos[cod].notas[dataArray.materias[i]].TF);
-                        if (dataArray.alunos[cod].notas[dataArray.materias[i]]['N' + k] == undefined) {
-                            Valor = '-';
-                        } else {
-                            Valor = dataArray.alunos[cod].notas[dataArray.materias[i]]['N' + k];
-                            if (!isNaN(Valor)) {
-                                mediaano[i] += Number(Valor); // Somar a nota para calcular a média anual
-                            }
-                        }
+                    if (linha.tipo === 'bim' && !isNaN(Valor) && Valor !== '') {
+                        mediaano[i] += Number(Valor); // Somar a nota bimestral para calcular a média anual
                     }
 
-                    if (stringas.includes(Valor)) {
-                        cor = corStringas[Valor];
-                    } else {
-                        var cc = parseFloat(Valor);
-                        var not = cc.toFixed(1);
-                        cc = Math.floor(cc);
-                        cor = corNotas[cc];
-                    }
-
-                    tabelaHTML += '<td style="text-align:center;background-color: ' + cor + '">' + Valor + '</td>';
+                    tabelaHTML += formatarCelulaNota(Valor, linha.tipo === 'rec');
                 }
-            } else if (k == 5) {
-                tabelaHTML += '<td>Média</td>';
+            } else if (linha.tipo === 'media') {
                 for (var t = 0; t < dataArray.materias.length; t++) {
-                    var mediaFinal = (mediaano[t] / 4).toFixed(2); // Calcula a média anual e arredonda para 2 casa decimal
+                    var mediaFinal = (mediaano[t] / 4).toFixed(2); // Calcula a média anual e arredonda para 2 casas decimais
 
-                    if (mediaFinal == 0){
+                    if (mediaFinal == 0) {
                         tabelaHTML += '<td style="text-align:center;background-color: lightblue ">-</td>';
                     } else {
                         tabelaHTML += '<td style="text-align:center;background-color: lightblue ">' + mediaFinal + '</td>';
                     }
-
                 }
             } else {
-                tabelaHTML += '<td>P/Aprov.</td>';
                 for (var u = 0; u < dataArray.materias.length; u++) {
-                    var mediaApr = (24 - (mediaano[u])).toFixed(2); // Calcula a média anual e arredonda para 2 casa decimal
+                    var mediaApr = (24 - (mediaano[u])).toFixed(2); // Calcula quanto falta para aprovação e arredonda para 2 casas decimais
 
-                    if (mediaApr == 24){
+                    if (mediaApr == 24) {
                         tabelaHTML += '<td style="text-align:center;background-color: lightblue ">-</td>';
-                    } else if (mediaApr < 0){
+                    } else if (mediaApr < 0) {
                         tabelaHTML += '<td style="text-align:center;background-color: lightblue ">AP</td>';
-                    }else {
+                    } else {
                         tabelaHTML += '<td style="text-align:center;background-color: lightblue ">' + mediaApr + '</td>';
                     }
-
                 }
             }
 
-            if (k == 1) {
+            if (l === 0) {
                 tabelaHTML += '<td ' + spawn + ' style="text-align:center;background-color: white">' + (faltaTotal - Number(dataArray.alunos[cod].dadosAluno.faltasJust)) + '</td>';
             }
 
@@ -519,10 +559,10 @@ function MapaDeTodasNotas(dataArray) {
 
 
 
-        tabelaHTML += '</tbody></table>';
+    tabelaHTML += '</tbody></table>';
 
-        // Adicionar tabela ao conteúdo da nova janela
-        novaJanela.document.write(tabelaHTML);
+    // Adicionar tabela ao conteúdo da nova janela
+    novaJanela.document.write(tabelaHTML);
 
 
 
@@ -531,25 +571,25 @@ function MapaDeTodasNotas(dataArray) {
 
 
 }
-function semNotas(bim,dataArray){
+function semNotas(bim, dataArray) {
 
     var arrayOutput = {};
 
 
-    Object.keys(dataArray.alunos).forEach(function(key) {
+    Object.keys(dataArray.alunos).forEach(function (key) {
         //console.log(key + ': ' + pessoa[key]);
-        if(dataArray.alunos[key].resultado == "CURSANDO"){
+        if (dataArray.alunos[key].resultado == "CURSANDO") {
             //arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome] = '';
-            Object.keys(dataArray.alunos[key].notas).forEach(function(keyM) {
+            Object.keys(dataArray.alunos[key].notas).forEach(function (keyM) {
                 //console.log(keyM + ': ' + dataArray.alunos[key].notas[keyM]);
                 for (var i = 1; i <= bim; i++) {
-                    if(dataArray.alunos[key].notas[keyM]['N'+i] == "-"){
+                    if (dataArray.alunos[key].notas[keyM]['N' + i] == "-") {
 
-                        if (arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome] === undefined) {
-                            arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome] = '';
+                        if (arrayOutput[key + ' - ' + dataArray.alunos[key].dadosAluno.nome] === undefined) {
+                            arrayOutput[key + ' - ' + dataArray.alunos[key].dadosAluno.nome] = '';
                         }
 
-                        arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome]= arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome]+ `- ${keyM}: ${i}º bimestre sem nota<br>`;
+                        arrayOutput[key + ' - ' + dataArray.alunos[key].dadosAluno.nome] = arrayOutput[key + ' - ' + dataArray.alunos[key].dadosAluno.nome] + `- ${keyM}: ${i}º bimestre sem nota<br>`;
 
 
                     }
@@ -560,50 +600,50 @@ function semNotas(bim,dataArray){
         }
     });
 
-        // Abrir uma nova janela
+    // Abrir uma nova janela
     var windowFeatures = 'width=${screenWidth},height=${screenHeight}';
-    var novaJanela = window.open('', '_blank',windowFeatures);
+    var novaJanela = window.open('', '_blank', windowFeatures);
     var turmaUnica = dataArray.dadosTurma.turma + ' - ' + dataArray.dadosTurma.turno;
     var semNotaHTML = `<h1>${turmaUnica}</h1><h2>Alunos sem lançamentos de nota até o ${bim}º bimestre</h2>`;
     console.log(arrayOutput);
-    if(Object.keys(arrayOutput).length === 0 ){
+    if (Object.keys(arrayOutput).length === 0) {
         semNotaHTML = semNotaHTML + `<h5>Sem problemas de lançamentos de notas identificadas! </h5>`;
     }
-    Object.keys(arrayOutput).forEach(function(key) {
+    Object.keys(arrayOutput).forEach(function (key) {
         //console.log(key + ': ' + arrayOutput[key]);
         semNotaHTML = semNotaHTML + `<h5>${key}</h5><span>${arrayOutput[key]}</span>`;
     });
     // Adicionar tabela ao conteúdo da nova janela
     //console.log(semNotaHTML);
-        novaJanela.document.write(semNotaHTML);
+    novaJanela.document.write(semNotaHTML);
 }
 
 
-function migrarNotas(bim,dataArray){
+function migrarNotas(bim, dataArray) {
 
     var stringOutput = '{';
     var notaB = '';
 
-    Object.keys(dataArray.alunos).forEach(function(key) {
+    Object.keys(dataArray.alunos).forEach(function (key) {
         //console.log(dataArray.alunos[key].notas);
 
         //if(dataArray.alunos[key].resultado == "CURSANDO"){
-            //arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome] = '';
-            Object.keys(dataArray.alunos[key].notas).forEach(function(keyM) {
-                console.log(keyM + ': ', 'N'+bim,dataArray.alunos[key].notas[keyM]['N'+bim]);
-                //for (var i = 1; i <= bim; i++) {
-                    if(dataArray.alunos[key].notas[keyM]['N'+bim] != "-" && dataArray.alunos[key].notas[keyM]['N'+bim] != undefined ){
-                        notaB = dataArray.alunos[key].notas[keyM]['N'+bim].replace(".", ",");
+        //arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome] = '';
+        Object.keys(dataArray.alunos[key].notas).forEach(function (keyM) {
+            console.log(keyM + ': ', 'N' + bim, dataArray.alunos[key].notas[keyM]['N' + bim]);
+            //for (var i = 1; i <= bim; i++) {
+            if (dataArray.alunos[key].notas[keyM]['N' + bim] != "-" && dataArray.alunos[key].notas[keyM]['N' + bim] != undefined) {
+                notaB = dataArray.alunos[key].notas[keyM]['N' + bim].replace(".", ",");
 
-                        stringOutput = stringOutput +"'"+keyM+"':'" + notaB +"',";
+                stringOutput = stringOutput + "'" + keyM + "':'" + notaB + "',";
 
-                        //arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome]= arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome]+ `- ${keyM}: ${i}º bimestre sem nota<br>`;
+                //arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome]= arrayOutput[key+' - '+dataArray.alunos[key].dadosAluno.nome]+ `- ${keyM}: ${i}º bimestre sem nota<br>`;
 
 
-                    }
-                //}
+            }
+            //}
 
-            });
+        });
 
         //}
     });
@@ -612,7 +652,7 @@ function migrarNotas(bim,dataArray){
     stringOutput = stringOutput.replace(",}", "}");
     console.log(stringOutput);
 
-     // Cria um elemento de texto temporário para copiar
+    // Cria um elemento de texto temporário para copiar
     const tempInput = document.createElement("textarea");
     tempInput.value = stringOutput;
     document.body.appendChild(tempInput);
@@ -622,16 +662,16 @@ function migrarNotas(bim,dataArray){
         document.execCommand("copy");
         alert("Notas Copiadas - Agora cole no lançamento de notas usando outro sript");
     } catch (err) {
-      console.error('Erro ao copiar: ', err);
+        console.error('Erro ao copiar: ', err);
     }
 
 
 }
 
-function gerarPCA(dataArray,nome){
+function gerarPCA(dataArray, nome) {
     // Abrir uma nova janela
     var windowFeatures = 'width=${screenWidth},height=${screenHeight}';
-    var novaJanela = window.open('', '_blank',windowFeatures);
+    var novaJanela = window.open('', '_blank', windowFeatures);
     var escola = dataArray.dadosTurma.nomeEscola;
     var turma = dataArray.dadosTurma.turma;
     var turno = dataArray.dadosTurma.turno;
@@ -812,22 +852,22 @@ function gerarPCA(dataArray,nome){
 
 
 
-        // Adicionar tabela ao conteúdo da nova janela
-        novaJanela.document.write(tabelaHTML);
+    // Adicionar tabela ao conteúdo da nova janela
+    novaJanela.document.write(tabelaHTML);
 
 }
 
 
-function removeTransf(dataArray){
+function removeTransf(dataArray) {
 
     var stringOutput = '{';
     var notaB = '';
     var result;
-    var tabelas =$('[id=content]');
+    var tabelas = $('[id=content]');
     for (let k = 0; k < tabelas.length; k++) {
-        if(tabelas[k].getElementsByTagName("table")[5].getElementsByTagName("span")[17].textContent.trim() == "TRANSFERIDO DA ESCOLA" || tabelas[k].getElementsByTagName("table")[5].getElementsByTagName("span")[17].textContent.trim() == "TRANSFERIDO DA TURMA"){
+        if (tabelas[k].getElementsByTagName("table")[5].getElementsByTagName("span")[17].textContent.trim() == "TRANSFERIDO DA ESCOLA" || tabelas[k].getElementsByTagName("table")[5].getElementsByTagName("span")[17].textContent.trim() == "TRANSFERIDO DA TURMA") {
             console.log(tabelas[k]);
-             // Remove a primeira div
+            // Remove a primeira div
             var primeiraDiv = tabelas[k];
 
 
@@ -857,69 +897,544 @@ function removeTransf(dataArray){
     alert("Fichas de alunos transferidos de turma e de escola removidos");
 }
 
+function gerarBoletim(dataArray, bimestre) {
+    var windowFeatures = `width=${screen.width},height=${screen.height}`;
+    var novaJanela = window.open('', '_blank', windowFeatures);
 
-function gerarLista(dataArray) {
-  // Abrir uma nova janela
-  var windowFeatures = `width=${screen.width},height=${screen.height}`;
-  var novaJanela = window.open('', '_blank', windowFeatures);
+    // Converte o bimestre selecionado para número para fazer o loop de progressão
+    var bimInt = parseInt(bimestre);
 
-  var tabelaHTML = `
+    // Gera o HTML dos cabeçalhos intercalados: Nota e Faltas de cada bimestre lado a lado
+    var colunasInterCalHeader = '';
+    for (var b = 1; b <= bimInt; b++) {
+        colunasInterCalHeader += `<th>${b}º Bimestre</th><th>Faltas ${b}º Bim</th>`;
+    }
+
+    var html = `
+    <!DOCTYPE html>
+    <html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8">
+        <title>Boletins - Acumulado até o ${bimestre}º Bimestre</title>
+        <style>
+            /* Estilo da página para simular um fundo de leitor de PDF */
+            body {
+                font-family: Arial, sans-serif;
+                margin: 0;
+                padding: 0;
+                background: #525659;
+            }
+
+            /* Define o tamanho oficial da página de impressão como A4 */
+            @page {
+                size: A4 portrait;
+                margin: 10mm;
+            }
+
+            /* Container configurado para o tamanho exato de uma folha A4 na tela */
+            .boletim-container {
+                background: #fff;
+                border: 2px solid #000;
+                padding: 15mm;
+                margin: 10mm auto;
+                width: 210mm;      /* Largura A4 */
+                min-height: 277mm; /* Altura aproximada descontando margens */
+                box-sizing: border-box;
+                page-break-after: always; /* Força quebra de página */
+                position: relative;
+            }
+
+            /* Regras específicas que são ativadas apenas na hora de imprimir (Ctrl+P) */
+            @media print {
+                body { background: #fff; }
+                .boletim-container {
+                    margin: 0;
+                    width: 100%;
+                    min-height: auto;
+                    page-break-after: always;
+                    page-break-inside: avoid;
+                }
+            }
+
+            /* Evita uma página em branco extra no final do documento */
+            .boletim-container:last-of-type {
+                page-break-after: auto;
+            }
+
+            .cabecalho { text-align: center; margin-bottom: 20px; border-bottom: 2px solid #000; padding-bottom: 10px; }
+            .cabecalho h2 { margin: 5px 0; font-size: 20px; }
+            .cabecalho h3 { margin: 5px 0; font-size: 14px; font-weight: normal; }
+            .identificacao { margin-bottom: 15px; font-size: 14px; background-color: #f9f9f9; padding: 10px; border: 1px solid #ccc; }
+
+            /* Tabela um pouco mais compacta para caber todas as matérias e colunas */
+            table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+            th, td { border: 1px solid #000; padding: 6px; text-align: center; font-size: 12px; }
+            th { background-color: #e0e0e0; font-weight: bold; }
+            .text-left { text-align: left; }
+
+            .assinaturas { margin-top: 40px; display: flex; justify-content: space-around; text-align: center; font-size: 13px; }
+            .assinatura-box { width: 40%; }
+            .linha-assinatura { border-top: 1px solid #000; margin-top: 40px; margin-bottom: 5px; }
+            .data-box { margin-top: 20px; text-align: right; font-size: 13px; font-weight: bold; padding-right: 20px; }
+            .observacao-box { margin-top: 10px; margin-bottom: 10px; font-size: 12px; padding: 6px 10px; border-left: 3px solid #555; background-color: #f5f5f5; }
+        </style>
+    </head>
+    <body>
+    `;
+
+    // Itera sobre cada aluno no array
+    Object.keys(dataArray.alunos).forEach(function (cod) {
+        var aluno = dataArray.alunos[cod];
+        var nomeAluno = aluno.dadosAluno.nome;
+
+        html += `
+        <div class="boletim-container">
+            <div class="cabecalho">
+                <h2>${dataArray.dadosTurma.nomeEscola || 'ESCOLA ESTADUAL'}</h2>
+                <h3>Turma: ${dataArray.dadosTurma.turma} | Turno: ${dataArray.dadosTurma.turno} | Ano Letivo: ${dataArray.dadosTurma.ano}</h3>
+                <h2>Boletim Escolar - Até o ${bimestre}º Bimestre</h2>
+            </div>
+
+            <div class="identificacao">
+                <strong>Código:</strong> ${cod} &nbsp;&nbsp;&nbsp;&nbsp; <strong>Aluno(a):</strong> ${nomeAluno} &nbsp;&nbsp;&nbsp;&nbsp; <strong>Data de Matrícula:</strong> ${aluno.dadosAluno.matricula || '-'}
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th class="text-left">Componente Curricular</th>
+                        ${colunasInterCalHeader}
+                    </tr>
+                </thead>
+                <tbody>
+        `;
+
+        // Itera sobre as matérias do aluno
+        for (var i = 0; i < dataArray.materias.length; i++) {
+            var materia = dataArray.materias[i];
+
+            // Gera células intercaladas: Nota do bimestre seguida imediatamente de Faltas do mesmo bimestre
+            var colunasInterCalRow = '';
+            for (var b = 1; b <= bimInt; b++) {
+                var notaBimestre = '-';
+                if (aluno.notas[materia] && aluno.notas[materia]['N' + b] !== undefined) {
+                    notaBimestre = aluno.notas[materia]['N' + b];
+                }
+                var faltasBim = '-';
+                if (aluno.notas[materia] && aluno.notas[materia]['F' + b] !== undefined) {
+                    faltasBim = aluno.notas[materia]['F' + b];
+                }
+                colunasInterCalRow += `<td>${notaBimestre}</td><td>${faltasBim}</td>`;
+            }
+
+            html += `
+                <tr>
+                    <td class="text-left">${materia}</td>
+                    ${colunasInterCalRow}
+                </tr>
+            `;
+        }
+
+        html += `
+                </tbody>
+            </table>
+
+            <div class="observacao-box">
+                Total de Faltas Justificadas(Atestado Médico): <strong>${aluno.dadosAluno.faltasJust || '0'}</strong>
+            </div>
+
+            <div class="data-box">
+                Data: ___/___/_______
+            </div>
+
+            <div class="assinaturas">
+                <div class="assinatura-box">
+                    <div class="linha-assinatura"></div>
+                    Assinatura do Responsável
+                </div>
+                <div class="assinatura-box">
+                    <div class="linha-assinatura"></div>
+                    Assinatura da Coordenação/Secretaria
+                </div>
+            </div>
+        </div>
+        `;
+    });
+
+    html += `
+    </body>
+    </html>
+    `;
+
+    novaJanela.document.write(html);
+    novaJanela.document.close();
+}
+
+
+function gerarLista(dataArray, colunas) {
+    // Abrir uma nova janela
+    var windowFeatures = `width=${screen.width},height=${screen.height}`;
+    var novaJanela = window.open('', '_blank', windowFeatures);
+
+    var tabelaHTML = `
     <style type="text/css">
       thead { display: table-header-group; }
     </style>
   `;
 
-  tabelaHTML += `<h3 style="text-align:center;">${dataArray.dadosTurma.turma} ${dataArray.dadosTurma.turno}</h3>`;
-  tabelaHTML += `<table border="1">
+    tabelaHTML += `<h3 style="text-align:center;">${dataArray.dadosTurma.turma} ${dataArray.dadosTurma.turno}</h3>`;
+    tabelaHTML += `<table border="1">
     <thead>
-      <tr>
-        <th>Código</th><th>Nome</th><th>Situa.</th><th>Nascimento</th><th>Idade</th>
-      </tr>
+      <tr>`;
+
+    // Cria os cabeçalhos dinamicamente de acordo com a seleção
+    if (colunas.codigo) tabelaHTML += `<th>Código</th>`;
+    if (colunas.nome) tabelaHTML += `<th>Nome</th>`;
+    if (colunas.turma) tabelaHTML += `<th>Turma</th>`;
+    if (colunas.situacao) tabelaHTML += `<th>Situação</th>`;
+    if (colunas.naturalidade) tabelaHTML += `<th>Naturalidade</th>`;
+    if (colunas.nascimento) tabelaHTML += `<th>Nascimento</th>`;
+    if (colunas.idade) tabelaHTML += `<th>Idade</th>`;
+    if (colunas.mae) tabelaHTML += `<th>Mãe</th>`;
+    if (colunas.pai) tabelaHTML += `<th>Pai</th>`;
+    if (colunas.matricula) tabelaHTML += `<th>Data da Matrícula</th>`;
+    if (colunas.dataTransf) tabelaHTML += `<th>Data de Transferência</th>`;
+
+    tabelaHTML += `</tr>
     </thead>
     <tbody>
   `;
 
-  // Ordenar os alunos por nome
-  const alunosOrdenados = Object.entries(dataArray.alunos)
-    .sort((a, b) => a[1].dadosAluno.nome.localeCompare(b[1].dadosAluno.nome, 'pt', { sensitivity: 'base' }));
+    // Ordenar os alunos por nome
+    const alunosOrdenados = Object.entries(dataArray.alunos)
+        .sort((a, b) => a[1].dadosAluno.nome.localeCompare(b[1].dadosAluno.nome, 'pt', { sensitivity: 'base' }));
 
-  // Gerar linhas da tabela
-  alunosOrdenados.forEach(([cod, aluno]) => {
-    tabelaHTML += `<tr>`;
-    tabelaHTML += `<td>${cod}</td>`;
-    tabelaHTML += `<td>${aluno.dadosAluno.nome}</td>`;
-    tabelaHTML += `<td>${aluno.resultado}</td>`;
-    tabelaHTML += `<td>${aluno.dadosAluno.nascimento}</td>`;
+    // Gerar linhas da tabela
+    alunosOrdenados.forEach(([cod, aluno]) => {
+        tabelaHTML += `<tr>`;
 
-    let nascimento = aluno.dadosAluno.nascimento.trim();
-    let hoje = new Date();
-    let [diaNasc, mesNasc, anoNasc] = nascimento.split('/').map(Number);
+        if (colunas.codigo) tabelaHTML += `<td>${cod}</td>`;
+        if (colunas.nome) tabelaHTML += `<td>${aluno.dadosAluno.nome}</td>`;
+        if (colunas.turma) tabelaHTML += `<td>${dataArray.dadosTurma.turma}</td>`;
+        if (colunas.situacao) tabelaHTML += `<td>${aluno.resultado}</td>`;
+        if (colunas.naturalidade) tabelaHTML += `<td>${aluno.dadosAluno.naturalidade !== 'N/A' ? aluno.dadosAluno.naturalidade : ''}</td>`;
+        if (colunas.nascimento) tabelaHTML += `<td>${aluno.dadosAluno.nascimento}</td>`;
 
-    let idade = hoje.getFullYear() - anoNasc;
-    if (
-      hoje.getMonth() + 1 < mesNasc ||
-      (hoje.getMonth() + 1 === mesNasc && hoje.getDate() < diaNasc)
-    ) {
-      idade--;
-    }
+        if (colunas.idade) {
+            let nascimento = aluno.dadosAluno.nascimento.trim();
+            let hoje = new Date();
+            let [diaNasc, mesNasc, anoNasc] = nascimento.split('/').map(Number);
 
-    tabelaHTML += `<td>${idade}</td>`;
-    tabelaHTML += `</tr>`;
-  });
+            let idade = hoje.getFullYear() - anoNasc;
+            if (
+                hoje.getMonth() + 1 < mesNasc ||
+                (hoje.getMonth() + 1 === mesNasc && hoje.getDate() < diaNasc)
+            ) {
+                idade--;
+            }
+            tabelaHTML += `<td>${idade}</td>`;
+        }
 
-  tabelaHTML += `</tbody></table>`;
+        if (colunas.mae) tabelaHTML += `<td>${aluno.dadosAluno.mae !== 'N/A' ? aluno.dadosAluno.mae : ''}</td>`;
+        if (colunas.pai) tabelaHTML += `<td>${aluno.dadosAluno.pai !== 'N/A' ? aluno.dadosAluno.pai : ''}</td>`;
+        if (colunas.matricula) tabelaHTML += `<td>${aluno.dadosAluno.matricula !== 'N/A' ? aluno.dadosAluno.matricula : ''}</td>`;
+        if (colunas.dataTransf) {
+            var dataTransfAluno = '';
+            if (aluno.resultado && aluno.resultado.trim() === 'TRANSFERIDO DA ESCOLA') {
+                var matchDataTransf = (aluno.dadosAluno.obs || '').match(/(\d{2}\/\d{2}\/\d{4})/);
+                if (matchDataTransf) dataTransfAluno = matchDataTransf[1];
+            }
+            tabelaHTML += `<td>${dataTransfAluno}</td>`;
+        }
 
-  // Exibir a tabela
-  novaJanela.document.write(tabelaHTML);
+        tabelaHTML += `</tr>`;
+    });
+
+    tabelaHTML += `</tbody></table>`;
+
+    // Exibir a tabela
+    novaJanela.document.write(tabelaHTML);
 }
 
 
+// ============================================================
+// HELPER: Dorme por ms milissegundos
+// ============================================================
+function sleepTransf(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
-(function() {
+// ============================================================
+// HELPER: Parseia o DOM do iframe para encontrar a escola atual
+// do aluno apos a transferencia da nossa escola.
+// Divide resultado em blocos por escola (celulas com padrao
+// "DDDDD - NOME", 5 digitos = codigo de escola).
+// Procura o bloco mais recente com "MATRICULADO" que nao seja
+// nossa escola.
+// ============================================================
+function parseEscolaAtual(ifrDoc, nossaEscolaCod) {
+    try {
+        if (!ifrDoc || !ifrDoc.body) return 'Sem resposta do servidor';
+
+        var rows = ifrDoc.querySelectorAll('tr');
+        var blocks = [];
+        var current = null;
+
+        for (var i = 0; i < rows.length; i++) {
+            var tds = rows[i].querySelectorAll('td');
+            for (var t = 0; t < tds.length; t++) {
+                var txt = tds[t].textContent.trim();
+
+                // Escola: codigo numerico (4-6 digitos) seguido de " - TIPO NOME"
+                // O nome da escola sempre comeca com um tipo (EE, EM, EMEF, CEE, etc.)
+                // Municipio nao tem esse prefixo (ex: "510760 - RONDONOPOLIS") — sera ignorado.
+                // Celulas de Serie/Fase contem ">" — escolas nao contem.
+                var mEscola = txt.match(/^(\d{4,6})\s*-\s*(EE|EM|EECM|CEE|CEJA|CEEJA|SENAI|IF|IEE|EEEB|EEB|CEES|APAE)\b/i)
+                    && txt.match(/^(\d{4,6})\s*-\s*(.+)$/);
+                if (mEscola && txt.length < 120 && !txt.includes('>')) {
+                    if (current) blocks.push(current);
+                    current = { cod: mEscola[1], nome: txt, temMatriculado: false };
+                    break;
+                }
+
+                // Detecta situacao "MATRICULADO" exata na celula
+                if (txt === 'MATRICULADO' && current) {
+                    current.temMatriculado = true;
+                }
+            }
+        }
+        if (current) blocks.push(current);
+
+        // Percorre do mais recente para o mais antigo
+        for (var j = blocks.length - 1; j >= 0; j--) {
+            if (blocks[j].temMatriculado && blocks[j].cod !== nossaEscolaCod) {
+                return blocks[j].nome;
+            }
+        }
+        return 'Fora da rede estadual';
+    } catch (e) {
+        return 'Erro ao analisar: ' + e.message;
+    }
+}
+
+// ============================================================
+// HELPER: Aguarda o iframe terminar de carregar.
+// Usa duas estrategias combinadas:
+//   1. Evento onload (para submit de formulario)
+//   2. Polling de gx_ajax_notification (para AJAX GeneXus)
+// ============================================================
+function aguardarCarregamentoIframe(iframe, timeoutMs) {
+    return new Promise(function (resolve) {
+        var resolvido = false;
+        var pollId;
+
+        function done() {
+            if (resolvido) return;
+            resolvido = true;
+            clearInterval(pollId);
+            iframe.removeEventListener('load', onLoad);
+            setTimeout(resolve, 700);
+        }
+
+        function onLoad() {
+            setTimeout(function () {
+                if (resolvido) return;
+                try {
+                    var notif = iframe.contentWindow.document.getElementById('gx_ajax_notification');
+                    if (notif) {
+                        var d = iframe.contentWindow.getComputedStyle(notif).display;
+                        if (d !== 'none') return;
+                    }
+                } catch (e) { }
+                done();
+            }, 300);
+        }
+
+        iframe.addEventListener('load', onLoad);
+
+        pollId = setInterval(function () {
+            if (resolvido) { clearInterval(pollId); return; }
+            try {
+                var ifrDoc = iframe.contentWindow.document;
+                var notif = ifrDoc.getElementById('gx_ajax_notification');
+                if (notif) {
+                    var d = ifrDoc.defaultView.getComputedStyle(notif).display;
+                    if (d === 'none') done();
+                }
+            } catch (e) { }
+        }, 500);
+
+        setTimeout(done, timeoutMs || 18000);
+    });
+}
+
+// ============================================================
+// HELPER: Carrega HWCMatriculasAluno.aspx?0 no iframe oculto,
+// preenche o codigo do aluno, clica em Consultar e retorna
+// o nome da escola atual (ou "Fora da rede estadual").
+// ============================================================
+async function consultarEscolaAtualIframe(iframe, cod, nossaEscolaCod) {
+    try {
+        iframe.src = 'http://sigeduca.seduc.mt.gov.br/ged/HWCMatriculasAluno.aspx?0';
+        await aguardarCarregamentoIframe(iframe, 18000);
+
+        var ifrDoc = iframe.contentWindow.document;
+
+        // Encontra o campo do codigo do aluno
+        var inputAluno = ifrDoc.getElementById('vGEDALUCOD') ||
+            ifrDoc.querySelector('input[name*="ALUCOD"]') ||
+            ifrDoc.querySelector('input[name*="ALUNO"]') ||
+            ifrDoc.querySelector('input[type="text"]');
+
+        if (!inputAluno) return 'Erro: campo de aluno nao encontrado';
+
+        inputAluno.value = cod;
+        if ('createEvent' in ifrDoc) {
+            var evt = ifrDoc.createEvent('HTMLEvents');
+            evt.initEvent('change', false, true);
+            inputAluno.dispatchEvent(evt);
+        } else if (inputAluno.fireEvent) {
+            inputAluno.fireEvent('onchange');
+        }
+
+        await sleepTransf(400);
+
+        var btnConsultar = ifrDoc.querySelector('.btnConsultar') ||
+            ifrDoc.querySelector('input[name="BCONSULTAR"]') ||
+            ifrDoc.querySelector('input[value*="Consult"]') ||
+            ifrDoc.querySelector('button[class*="consult"]');
+
+        if (!btnConsultar) return 'Erro: botao Consultar nao encontrado';
+
+        var promessaResultado = aguardarCarregamentoIframe(iframe, 22000);
+        btnConsultar.click();
+        await promessaResultado;
+
+        return parseEscolaAtual(iframe.contentWindow.document, nossaEscolaCod);
+
+    } catch (e) {
+        return 'Erro: ' + e.message;
+    }
+}
+
+// ============================================================
+// HELPER: Gera e exibe a janela HTML com o relatorio final
+// ============================================================
+function mostrarRelatorioTransferidos(dataArray, transferidosOrdenados, resultados) {
+    var novaJanela = window.open('', '_blank');
+    var turmaLabel = dataArray.dadosTurma.turma + ' ' + dataArray.dadosTurma.turno;
+
+    var linhas = '';
+    if (transferidosOrdenados.length === 0) {
+        linhas = '<tr><td colspan="6" style="text-align:center;padding:20px;color:#555;">Nenhum aluno com situacao TRANSFERIDO DA ESCOLA encontrado nesta turma.</td></tr>';
+    } else {
+        transferidosOrdenados.forEach(function (entrada) {
+            var cod = entrada[0];
+            var aluno = entrada[1];
+
+            var dataTransf = '\u2014';
+            var matchData = (aluno.dadosAluno.obs || '').match(/(\d{2}\/\d{2}\/\d{4})/);
+            if (matchData) dataTransf = matchData[1];
+
+            var escolaAtual = resultados[cod] || '\u2014';
+            var foraRede = (escolaAtual === 'Fora da rede estadual');
+
+            linhas += '<tr>' +
+                '<td>' + cod + '</td>' +
+                '<td>' + aluno.dadosAluno.nome + '</td>' +
+                '<td>' + dataArray.dadosTurma.turma + '</td>' +
+                '<td><span class="badge">' + aluno.resultado + '</span></td>' +
+                '<td>' + dataTransf + '</td>' +
+                '<td class="' + (foraRede ? 'fora-rede' : '') + '">' + escolaAtual + '</td>' +
+                '</tr>';
+        });
+    }
+
+    var html = '<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8">' +
+        '<title>Alunos Transferidos - ' + turmaLabel + '</title>' +
+        '<style>' +
+        'body{font-family:Arial,sans-serif;margin:20px;}' +
+        'h2{text-align:center;}' +
+        'p.sub{text-align:center;color:#555;margin-bottom:10px;}' +
+        'table{width:100%;border-collapse:collapse;margin-top:16px;font-size:13px;}' +
+        'th,td{border:1px solid #888;padding:7px 10px;text-align:left;}' +
+        'th{background-color:#2c3e50;color:#fff;}' +
+        'tr:nth-child(even){background-color:#f2f2f2;}' +
+        '.badge{display:inline-block;background:#919bab;color:#fff;padding:2px 8px;border-radius:4px;font-size:11px;}' +
+        '.fora-rede{color:#c0392b;font-style:italic;font-weight:bold;}' +
+        '</style></head><body>' +
+        '<h2>Alunos Transferidos &mdash; ' + turmaLabel + '</h2>' +
+        '<p class="sub">Total: <strong>' + transferidosOrdenados.length + '</strong> aluno(s) com situacao TRANSFERIDO DA ESCOLA</p>' +
+        '<table><thead><tr>' +
+        '<th>Codigo</th><th>Nome</th><th>Turma</th>' +
+        '<th>Situacao</th><th>Data da Transferencia</th><th>Escola Atual</th>' +
+        '</tr></thead><tbody>' + linhas + '</tbody></table>' +
+        '</body></html>';
+
+    novaJanela.document.write(html);
+    novaJanela.document.close();
+}
+
+// ============================================================
+// FUNCAO PRINCIPAL: gerarTransferidos (versao async)
+// Filtra alunos transferidos, consulta escola atual de cada um
+// via iframe oculto em HWCMatriculasAluno.aspx?0 e gera relatorio.
+// ============================================================
+async function gerarTransferidos(dataArray) {
+    var nossaEscolaCod = dataArray.dadosTurma.escola;
+
+    var transferidos = Object.entries(dataArray.alunos)
+        .filter(function (e) { return (e[1].resultado || '').trim() === 'TRANSFERIDO DA ESCOLA'; })
+        .sort(function (a, b) { return a[1].dadosAluno.nome.localeCompare(b[1].dadosAluno.nome, 'pt', { sensitivity: 'base' }); });
+
+    if (transferidos.length === 0) {
+        mostrarRelatorioTransferidos(dataArray, transferidos, {});
+        return;
+    }
+
+    // Painel de progresso
+    var painel = document.createElement('div');
+    painel.id = 'painelProgressoTransf';
+    painel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #2c3e50;border-radius:10px;padding:24px 30px;z-index:99999;font-family:Arial,sans-serif;text-align:center;min-width:340px;box-shadow:0 6px 30px rgba(0,0,0,0.35);';
+    painel.innerHTML =
+        '<h3 style="margin:0 0 12px;color:#2c3e50;font-size:16px;">\uD83D\uDD0D Consultando escola dos transferidos...</h3>' +
+        '<p id="progTransfNome" style="color:#555;font-size:13px;margin:6px 0;min-height:18px;"></p>' +
+        '<p id="progTransfContador" style="color:#2c3e50;font-weight:bold;font-size:13px;margin:4px 0;">0 / ' + transferidos.length + '</p>' +
+        '<progress id="progTransfBar" value="0" max="' + transferidos.length + '" style="width:100%;height:14px;margin-top:8px;"></progress>';
+    document.body.appendChild(painel);
+
+    // Iframe oculto
+    var iframeId = 'iframeConsultaMatricula';
+    var ifrExist = document.getElementById(iframeId);
+    if (ifrExist) ifrExist.remove();
+    var iframe = document.createElement('iframe');
+    iframe.id = iframeId;
+    iframe.sandbox = 'allow-scripts allow-same-origin allow-forms';
+    iframe.style.cssText = 'position:absolute;width:1px;height:1px;left:-9999px;border:none;visibility:hidden;';
+    document.body.appendChild(iframe);
+
+    var resultados = {};
+    for (var i = 0; i < transferidos.length; i++) {
+        var cod = transferidos[i][0];
+        var aluno = transferidos[i][1];
+
+        document.getElementById('progTransfNome').textContent = aluno.dadosAluno.nome;
+        document.getElementById('progTransfContador').textContent = (i + 1) + ' / ' + transferidos.length;
+        document.getElementById('progTransfBar').value = i + 1;
+
+        resultados[cod] = await consultarEscolaAtualIframe(iframe, cod, nossaEscolaCod);
+    }
+
+    iframe.remove();
+    painel.remove();
+
+    mostrarRelatorioTransferidos(dataArray, transferidos, resultados);
+}
+
+
+(function () {
 
     'use strict';
     var infos = coletarDados();
-    console.log('infos',infos);
+    console.log(infos);
 
     //criarMenu(infos);
     //MapaDeNotas(infos);
@@ -936,197 +1451,302 @@ function gerarLista(dataArray) {
     menuContainer.style.display = 'none'; // Inicia escondido
     var subButton;
 
-    var opcaos;var variva;
+    var opcaos; var variva;
 
     //----------- cria opções
 
     // Mapa de notas ------------------------- -------------------------------------
     var tttt = document.createElement('div');
     tttt.textContent = 'Mapa de notas ⬇️';
-    tttt.style.backgroundColor= '#242420';
-    //tttt.style.Color= 'black';
+    tttt.style.backgroundColor = '#242420';
     tttt.className = "menu-item";
-    tttt.addEventListener('click', function() {
-        //console.log('foi');
-           if(optMapaNotas.style.display == 'none'){
-               optMapaNotas.style.display = 'block';
-               tttt.textContent = 'Mapa de notas ⬆️';
-           }else{
-               optMapaNotas.style.display = 'none';
-               tttt.textContent = 'Mapa de notas ⬇️';
-           }
-        });
+    tttt.addEventListener('click', function () {
+        if (optMapaNotas.style.display == 'none') {
+            optMapaNotas.style.display = 'block';
+            tttt.textContent = 'Mapa de notas ⬆️';
+        } else {
+            optMapaNotas.style.display = 'none';
+            tttt.textContent = 'Mapa de notas ⬇️';
+        }
+    });
     menuContainer.appendChild(tttt);
 
     var optMapaNotas = document.createElement('div');
     optMapaNotas.style.display = 'none';
 
-
-    opcaos = [ "Mapa de notas 1º Bimestre", "Mapa de notas 2º Bimestre", "Mapa de notas 3º Bimestre", "Mapa de notas 4º Bimestre", "Mapa de notas finais"];
-     variva = [ "N1", "N2", "N3", "N4", "MF"];
+    opcaos = ["Mapa de notas 1º Bimestre", "Mapa de notas 2º Bimestre", "Mapa de notas 3º Bimestre", "Mapa de notas 4º Bimestre", "Mapa de notas finais"];
+    variva = ["N1", "N2", "N3", "N4", "MF"];
     for (var i = 0; i < opcaos.length; i++) {
-        (function(nome) {
-            nome = opcaos[i];var vvv = variva[i];
-        subButton = document.createElement('div');
-        subButton.className = "menu-item";
-        subButton.textContent = nome;
-        subButton.addEventListener('click', function() {
-            MapaDeNotas(infos,vvv,nome);
-        });
-        optMapaNotas.appendChild(subButton);
-    })(i);
+        (function (nome) {
+            nome = opcaos[i]; var vvv = variva[i];
+            subButton = document.createElement('div');
+            subButton.className = "menu-item";
+            subButton.textContent = nome;
+            subButton.addEventListener('click', function () {
+                MapaDeNotas(infos, vvv, nome);
+            });
+            optMapaNotas.appendChild(subButton);
+        })(i);
     }
-
 
     // Mapa de todas as notas ----
     subButton = document.createElement('div');
-        subButton.className = "menu-item";
-        subButton.textContent = 'Mapa de todas as notas';
-        subButton.addEventListener('click', function() {
-            MapaDeTodasNotas(infos);
-        });
-        optMapaNotas.appendChild(subButton);
-
+    subButton.className = "menu-item";
+    subButton.textContent = 'Mapa de todas as notas';
+    subButton.addEventListener('click', function () {
+        MapaDeTodasNotas(infos);
+    });
+    optMapaNotas.appendChild(subButton);
 
     menuContainer.appendChild(optMapaNotas);
-
     menuContainer.appendChild(document.createElement('hr'));
 
-// Alunos notas ------------------------- -------------------------------------
+
+    // Boletim Escolar -------------------------------------------------------------
+    var menuBoletimBtn = document.createElement('div');
+    menuBoletimBtn.textContent = 'Boletim ⬇️';
+    menuBoletimBtn.style.backgroundColor = '#242420';
+    menuBoletimBtn.className = "menu-item";
+    menuBoletimBtn.addEventListener('click', function () {
+        if (optBoletim.style.display == 'none') {
+            optBoletim.style.display = 'block';
+            menuBoletimBtn.textContent = 'Boletim ⬆️';
+        } else {
+            optBoletim.style.display = 'none';
+            menuBoletimBtn.textContent = 'Boletim ⬇️';
+        }
+    });
+    menuContainer.appendChild(menuBoletimBtn);
+
+    var optBoletim = document.createElement('div');
+    optBoletim.style.display = 'none';
+
+    var opcaosBoletim = ["Boletim de notas do 1º Bimestre", "Boletim de notas do 2º Bimestre", "Boletim de notas do 3º Bimestre", "Boletim de notas do 4º Bimestre"];
+    var varivaBoletim = ["1", "2", "3", "4"];
+
+    for (var b = 0; b < opcaosBoletim.length; b++) {
+        (function (nome, vvv) {
+            var subBtnB = document.createElement('div');
+            subBtnB.className = "menu-item";
+            subBtnB.textContent = nome;
+            subBtnB.addEventListener('click', function () {
+                gerarBoletim(infos, vvv);
+            });
+            optBoletim.appendChild(subBtnB);
+        })(opcaosBoletim[b], varivaBoletim[b]);
+    }
+
+    menuContainer.appendChild(optBoletim);
+    menuContainer.appendChild(document.createElement('hr'));
+
+
+    // Alunos sem notas ------------------------- -------------------------------------
     var tttt2 = document.createElement('div');
     tttt2.textContent = 'Alunos sem lançamento de notas ⬇️';
-    tttt2.style.backgroundColor= '#242420';
+    tttt2.style.backgroundColor = '#242420';
     tttt2.className = "menu-item";
-     tttt2.addEventListener('click', function() {
-        //console.log('foi');
-           if(optSemNotas.style.display == 'none'){
-               optSemNotas.style.display = 'block';
-               tttt2.textContent = 'Alunos sem lançamento de notas ⬆️';
-           }else{
-               optSemNotas.style.display = 'none';
-               tttt2.textContent = 'Alunos sem lançamento de notas ⬇️';
-           }
-        });
+    tttt2.addEventListener('click', function () {
+        if (optSemNotas.style.display == 'none') {
+            optSemNotas.style.display = 'block';
+            tttt2.textContent = 'Alunos sem lançamento de notas ⬆️';
+        } else {
+            optSemNotas.style.display = 'none';
+            tttt2.textContent = 'Alunos sem lançamento de notas ⬇️';
+        }
+    });
     menuContainer.appendChild(tttt2);
-
 
     var optSemNotas = document.createElement('div');
     optSemNotas.style.display = 'none';
 
-
-    opcaos = [ "Sem notas até 1º Bimestre", "Sem notas até 2º Bimestre", "Sem notas até 3º Bimestre", "Sem notas até 4º Bimestre"];
-    variva = [ "1", "2", "3", "4"];
+    opcaos = ["Sem notas até 1º Bimestre", "Sem notas até 2º Bimestre", "Sem notas até 3º Bimestre", "Sem notas até 4º Bimestre"];
+    variva = ["1", "2", "3", "4"];
     for (var j = 0; j < opcaos.length; j++) {
-        (function(nome) {
-            nome = opcaos[j];var vvv = variva[j];
+        (function (nome) {
+            nome = opcaos[j]; var vvv = variva[j];
             subButton = document.createElement('div');
             subButton.className = "menu-item";
             subButton.textContent = nome;
-            subButton.addEventListener('click', function() {
-                semNotas(vvv,infos);
-                //console.log(vvv);
+            subButton.addEventListener('click', function () {
+                semNotas(vvv, infos);
             });
             optSemNotas.appendChild(subButton);
         })(j);
     }
 
-
     menuContainer.appendChild(optSemNotas);
-
     menuContainer.appendChild(document.createElement('hr'));
 
-    console.log(Object.keys(infos.alunos).length);
     var qtdeAlunos = Object.keys(infos.alunos).length;
 
-    if (qtdeAlunos = 1){
-// opções Secrertario ------------------------- -------------------------------------
-    var tttt23 = document.createElement('div');
-    tttt23.textContent = 'Migrar notas ⬇️';
-    tttt23.style.backgroundColor= '#242420';
-    tttt23.className = "menu-item";
-     tttt23.addEventListener('click', function() {
-        //console.log('foi');
-           if(optMigrarNotas.style.display == 'none'){
-              optMigrarNotas.style.display = 'block';
-               tttt23.textContent = 'Migrar notas ⬆️';
-           }else{
-               optMigrarNotas.style.display = 'none';
-               tttt23.textContent = 'Migrar notas ⬇️';
-           }
+    if (qtdeAlunos >= 1) {
+        // opções Secrertario ------------------------- -------------------------------------
+        var tttt23 = document.createElement('div');
+        tttt23.textContent = 'Migrar notas ⬇️';
+        tttt23.style.backgroundColor = '#242420';
+        tttt23.className = "menu-item";
+        tttt23.addEventListener('click', function () {
+            if (optMigrarNotas.style.display == 'none') {
+                optMigrarNotas.style.display = 'block';
+                tttt23.textContent = 'Migrar notas ⬆️';
+            } else {
+                optMigrarNotas.style.display = 'none';
+                tttt23.textContent = 'Migrar notas ⬇️';
+            }
         });
-    menuContainer.appendChild(tttt23);
+        menuContainer.appendChild(tttt23);
 
+        var optMigrarNotas = document.createElement('div');
+        optMigrarNotas.style.display = 'none';
 
-    var optMigrarNotas = document.createElement('div');
-    optMigrarNotas.style.display = 'none';
+        opcaos = ["Copiar 1º Bimestre", "Copiar 2º Bimestre", "Copiar 3º Bimestre", "Copiar 4º Bimestre"];
+        variva = ["1", "2", "3", "4"];
+        for (var k = 0; k < opcaos.length; k++) {
+            (function (nome) {
+                nome = opcaos[k]; var vvv = variva[k];
+                subButton = document.createElement('div');
+                subButton.className = "menu-item";
+                subButton.textContent = nome;
+                subButton.addEventListener('click', function () {
+                    migrarNotas(vvv, infos);
+                });
+                optMigrarNotas.appendChild(subButton);
+            })(k);
+        }
 
+        menuContainer.appendChild(optMigrarNotas);
+        menuContainer.appendChild(document.createElement('hr'));
 
-    opcaos = [ "Copiar 1º Bimestre", "Copiar 2º Bimestre", "Copiar 3º Bimestre", "Copiar 4º Bimestre"];
-    variva = [ "1", "2", "3", "4"];
-    for (var k = 0; k < opcaos.length; k++) {
-        (function(nome) {
-            nome = opcaos[k];var vvv = variva[k];
-            subButton = document.createElement('div');
-            subButton.className = "menu-item";
-            subButton.textContent = nome;
-            subButton.addEventListener('click', function() {
-                migrarNotas(vvv,infos);
-                //console.log(vvv);
-            });
-            optMigrarNotas.appendChild(subButton);
-        })(k);
+        //----- plano de composição
+        const primeiraChave = Object.keys(infos.alunos)[0];
+        const nome = infos.alunos[primeiraChave] ? infos.alunos[primeiraChave].dadosAluno.nome : "";
+
+        var tttt25 = document.createElement('div');
+        tttt25.textContent = 'Gerar Plano de Recomposição ➡️';
+        tttt25.style.backgroundColor = '#242420';
+        tttt25.className = "menu-item";
+        tttt25.addEventListener('click', function () {
+            gerarPCA(infos, nome);
+        });
+        menuContainer.appendChild(tttt25);
+
+        menuContainer.appendChild(document.createElement('hr'));
+        var tttt26 = document.createElement('div');
+        tttt26.textContent = 'Remover fichas de alunos transferidos ➡️';
+        tttt26.style.backgroundColor = '#242420';
+        tttt26.className = "menu-item";
+        tttt26.addEventListener('click', function () {
+            removeTransf(infos);
+            menuContainer.style.display = 'none';
+        });
+        menuContainer.appendChild(tttt26);
+
+        menuContainer.appendChild(document.createElement('hr'));
+
+        // --- NOVO SUBMENU PARA GERAR LISTA DE ALUNOS ---
+        var tttt27 = document.createElement('div');
+        tttt27.textContent = 'Gerar lista de alunos ⬇️';
+        tttt27.style.backgroundColor = '#242420';
+        tttt27.className = "menu-item";
+
+        var optListaAlunos = document.createElement('div');
+        optListaAlunos.style.display = 'none';
+
+        tttt27.addEventListener('click', function () {
+            if (optListaAlunos.style.display == 'none') {
+                optListaAlunos.style.display = 'block';
+                tttt27.textContent = 'Gerar lista de alunos ⬆️';
+            } else {
+                optListaAlunos.style.display = 'none';
+                tttt27.textContent = 'Gerar lista de alunos ⬇️';
+            }
+        });
+        menuContainer.appendChild(tttt27);
+
+        // Opções de colunas para o Checkbox
+        var colunasOpcoes = [
+            { id: 'col_codigo', label: 'Código', key: 'codigo', default: true },
+            { id: 'col_nome', label: 'Nome', key: 'nome', default: true },
+            { id: 'col_turma', label: 'Turma', key: 'turma', default: true },
+            { id: 'col_situacao', label: 'Situação', key: 'situacao', default: false }, // Inicia desmarcado
+            { id: 'col_naturalidade', label: 'Naturalidade', key: 'naturalidade', default: true },
+            { id: 'col_nascimento', label: 'Nascimento', key: 'nascimento', default: true },
+            { id: 'col_idade', label: 'Idade', key: 'idade', default: true },
+            { id: 'col_mae', label: 'Mãe', key: 'mae', default: true },
+            { id: 'col_pai', label: 'Pai', key: 'pai', default: true },
+            { id: 'col_matricula', label: 'Data da Matrícula', key: 'matricula', default: true },
+            { id: 'col_data_transf', label: 'Data de Transferência', key: 'dataTransf', default: false }
+        ];
+
+        var checkboxes = {};
+
+        // Cria os checkboxes
+        colunasOpcoes.forEach(function (opcao) {
+            var label = document.createElement('label');
+            label.style.display = 'block';
+            label.style.padding = '2px 10px';
+            label.style.color = '#333'; // Cor escura para contrastar com o fundo claro do menu
+            label.style.cursor = 'pointer';
+            label.style.fontSize = '14px';
+
+            var cb = document.createElement('input');
+            cb.type = 'checkbox';
+            cb.id = opcao.id;
+            cb.checked = opcao.default;
+            cb.style.marginRight = '8px';
+
+            label.appendChild(cb);
+            label.appendChild(document.createTextNode(opcao.label));
+
+            optListaAlunos.appendChild(label);
+            checkboxes[opcao.key] = cb;
+        });
+
+        // Botão para gerar a lista baseada nos checkboxes
+        var btnGerarListaCustom = document.createElement('div');
+        btnGerarListaCustom.className = "menu-item";
+        btnGerarListaCustom.textContent = "✅ GERAR RELATÓRIO";
+        btnGerarListaCustom.style.fontWeight = 'bold';
+        btnGerarListaCustom.style.textAlign = 'center';
+        btnGerarListaCustom.style.marginTop = '8px';
+        btnGerarListaCustom.style.borderTop = '1px solid #ccc';
+        btnGerarListaCustom.style.paddingTop = '8px';
+
+        btnGerarListaCustom.addEventListener('click', function () {
+            var colunasSelecionadas = {
+                codigo: checkboxes['codigo'].checked,
+                nome: checkboxes['nome'].checked,
+                turma: checkboxes['turma'].checked,
+                situacao: checkboxes['situacao'].checked,
+                naturalidade: checkboxes['naturalidade'].checked,
+                nascimento: checkboxes['nascimento'].checked,
+                idade: checkboxes['idade'].checked,
+                mae: checkboxes['mae'].checked,
+                pai: checkboxes['pai'].checked,
+                matricula: checkboxes['matricula'].checked,
+                dataTransf: checkboxes['dataTransf'].checked
+            };
+
+            gerarLista(infos, colunasSelecionadas);
+            menuContainer.style.display = 'none'; // Esconde o menu após gerar
+        });
+
+        optListaAlunos.appendChild(btnGerarListaCustom);
+        menuContainer.appendChild(optListaAlunos);
+
+        menuContainer.appendChild(document.createElement('hr'));
+
+        // --- ALUNOS TRANSFERIDOS ---
+        var btnTransferidos = document.createElement('div');
+        btnTransferidos.textContent = 'Alunos Transferidos ➡️';
+        btnTransferidos.style.backgroundColor = '#242420';
+        btnTransferidos.className = "menu-item";
+        btnTransferidos.addEventListener('click', function () {
+            gerarTransferidos(infos);
+            menuContainer.style.display = 'none';
+        });
+        menuContainer.appendChild(btnTransferidos);
     }
-
-
-    menuContainer.appendChild(optMigrarNotas);
-    menuContainer.appendChild(document.createElement('hr'));
-
-    //----- plano de composição
-const primeiraChave = Object.keys(infos.alunos)[0];
-const nome = infos.alunos[primeiraChave].dadosAluno.nome;
-console.log(nome); // Ana
-
-
-
-    var tttt25 = document.createElement('div');
-    tttt25.textContent = 'Gerar Plano de Recomposição ➡️';
-    tttt25.style.backgroundColor= '#242420';
-    tttt25.className = "menu-item";
-    tttt25.addEventListener('click', function() {
-        console.log('foi');
-        gerarPCA(infos,nome);
-
-    });
-    menuContainer.appendChild(tttt25);
-
-    menuContainer.appendChild(document.createElement('hr'));
-    var tttt26 = document.createElement('div');
-    tttt26.textContent = 'Remover fichas de alunos transferidos ➡️';
-    tttt26.style.backgroundColor= '#242420';
-    tttt26.className = "menu-item";
-    tttt26.addEventListener('click', function() {
-        console.log('foi');
-        removeTransf(infos);
-        menuContainer.style.display = 'none';
-    });
-    menuContainer.appendChild(tttt26);
-
-    menuContainer.appendChild(document.createElement('hr'));
-    var tttt27 = document.createElement('div');
-    tttt27.textContent = 'Gerar lista de alunos por situação, idade e transf.';
-    tttt27.style.backgroundColor= '#242420';
-    tttt27.className = "menu-item";
-    tttt27.addEventListener('click', function() {
-        console.log('foi');
-        gerarLista(infos);
-        menuContainer.style.display = 'none';
-    });
-    menuContainer.appendChild(tttt27);
-
-
-}
-
-
 
     document.body.appendChild(menuContainer);
 
@@ -1134,7 +1754,7 @@ console.log(nome); // Ana
     style.innerHTML = '@media print { #floatingMenuButton { display: none !important; } }';
     document.head.appendChild(style);
 
-    // Estilos CSS
+    // Estilos CSS do Menu
     var styles = `
         #floatingMenuButton {
             position: fixed;
@@ -1175,17 +1795,13 @@ console.log(nome); // Ana
     styleSheet.innerText = styles;
     document.head.appendChild(styleSheet);
 
-    // Adiciona evento de clique no botão do menu
-    menuButton.addEventListener('click', function() {
+    // Adiciona evento de clique no botão do menu principal
+    menuButton.addEventListener('click', function () {
         if (menuContainer.style.display === 'none') {
             menuContainer.style.display = 'block';
         } else {
             menuContainer.style.display = 'none';
         }
     });
-
-
-
-
 
 })();
