@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Ficha Individual Analítica / Boletim / Lista de Alunos v3
 // @namespace    https://github.com/davidraigo/sigeducaFichaAnalitica
-// @version      2.3
+// @version      2.4
 // @description  Ferramentas para analisar a ficha individual do GPE/Sigeduca (mapa de notas com recomposição e ordem alfabética, boletim e lista de alunos)
 // @author       @davidraigo (Baseado no original de Lucas S Monteiro)
 // @homepageURL  https://github.com/davidraigo/sigeducaFichaAnalitica
@@ -21,9 +21,15 @@
  * Autor original: Lucas S Monteiro
  * Licença: MIT
  *
- * Modificações deste fork:
+ * Modificações deste fork em relação ao original:
  * - Adicionadas linhas de 1ª e 2ª Recomposição no "Mapa de todas as notas"
  * - Ordenação alfabética dos alunos no "Mapa de todas as notas"
+ * - Linha "Média" passa a ler diretamente a coluna MA da ficha individual
+ * - Adicionada linha "MF" (Média Final) logo abaixo de "Média"
+ * - Linha "P/Aprov." passa a considerar a regra de recomposição no cálculo
+ * - Boletim Escolar acumulado por bimestre (impressão A4)
+ * - Geração de lista personalizada de alunos
+ * - Relatório de Alunos Transferidos com consulta da escola atual na rede estadual
  */
 
 
@@ -469,6 +475,45 @@ function MapaDeTodasNotas(dataArray) {
         return '<td style="text-align:center;background-color: ' + cor + '">' + valor + '</td>';
     }
 
+    function parseNotaNumerica(valor) {
+        if (valor === undefined || valor === null) return null;
+        var texto = String(valor).trim().replace(',', '.');
+        if (texto === '' || texto === '-') return null;
+        var num = Number(texto);
+        return isNaN(num) ? null : num;
+    }
+
+    function calcularSomaComRecomposicao(notasMateria) {
+        if (!notasMateria) return { temNota: false, soma: 0 };
+
+        var n1 = parseNotaNumerica(notasMateria.N1);
+        var n2 = parseNotaNumerica(notasMateria.N2);
+        var nr1 = parseNotaNumerica(notasMateria.NR1);
+        var n3 = parseNotaNumerica(notasMateria.N3);
+        var n4 = parseNotaNumerica(notasMateria.N4);
+        var nr2 = parseNotaNumerica(notasMateria.NR2);
+
+        if (nr1 !== null) {
+            if (n1 !== null && n1 < 6 && nr1 > n1) n1 = nr1;
+            if (n2 !== null && n2 < 6 && nr1 > n2) n2 = nr1;
+        }
+        if (nr2 !== null) {
+            if (n3 !== null && n3 < 6 && nr2 > n3) n3 = nr2;
+            if (n4 !== null && n4 < 6 && nr2 > n4) n4 = nr2;
+        }
+
+        var notas = [n1, n2, n3, n4];
+        var soma = 0;
+        var temNota = false;
+        for (var idx = 0; idx < notas.length; idx++) {
+            if (notas[idx] !== null) {
+                soma += notas[idx];
+                temNota = true;
+            }
+        }
+        return { temNota: temNota, soma: soma };
+    }
+
     var linhasAluno = [
         { rotulo: '1ºbim', chave: 'N1', tipo: 'bim' },
         { rotulo: '2ºbim', chave: 'N2', tipo: 'bim' },
@@ -476,7 +521,8 @@ function MapaDeTodasNotas(dataArray) {
         { rotulo: '3ºbim', chave: 'N3', tipo: 'bim' },
         { rotulo: '4ºbim', chave: 'N4', tipo: 'bim' },
         { rotulo: '2ºRec', chave: 'NR2', tipo: 'rec' },
-        { rotulo: 'Média', tipo: 'media' },
+        { rotulo: 'Média', chave: 'MA', tipo: 'media' },
+        { rotulo: 'MF', chave: 'MF', tipo: 'mf' },
         { rotulo: 'P/Aprov.', tipo: 'aprov' }
     ];
 
@@ -496,7 +542,6 @@ function MapaDeTodasNotas(dataArray) {
         }
 
         var spawn = 'rowspan="' + linhasAluno.length + '"';
-        var mediaano = new Array(dataArray.materias.length).fill(0); // Inicializar a média anual com 0 para todas as matérias
 
         for (var l = 0; l < linhasAluno.length; l++) {
             var linha = linhasAluno[l];
@@ -517,32 +562,31 @@ function MapaDeTodasNotas(dataArray) {
                         ? '-'
                         : notasMateria[linha.chave];
 
-                    if (linha.tipo === 'bim' && !isNaN(Valor) && Valor !== '') {
-                        mediaano[i] += Number(Valor); // Somar a nota bimestral para calcular a média anual
-                    }
-
                     tabelaHTML += formatarCelulaNota(Valor, linha.tipo === 'rec');
                 }
-            } else if (linha.tipo === 'media') {
+            } else if (linha.tipo === 'media' || linha.tipo === 'mf') {
                 for (var t = 0; t < dataArray.materias.length; t++) {
-                    var mediaFinal = (mediaano[t] / 4).toFixed(2); // Calcula a média anual e arredonda para 2 casas decimais
+                    var notasMatMedia = dataArray.alunos[cod].notas[dataArray.materias[t]];
+                    var valorColuna = (notasMatMedia == undefined || notasMatMedia[linha.chave] == undefined || String(notasMatMedia[linha.chave]).trim() === '')
+                        ? '-'
+                        : notasMatMedia[linha.chave];
 
-                    if (mediaFinal == 0) {
-                        tabelaHTML += '<td style="text-align:center;background-color: lightblue ">-</td>';
-                    } else {
-                        tabelaHTML += '<td style="text-align:center;background-color: lightblue ">' + mediaFinal + '</td>';
-                    }
+                    tabelaHTML += '<td style="text-align:center;background-color: lightblue ">' + valorColuna + '</td>';
                 }
             } else {
                 for (var u = 0; u < dataArray.materias.length; u++) {
-                    var mediaApr = (24 - (mediaano[u])).toFixed(2); // Calcula quanto falta para aprovação e arredonda para 2 casas decimais
+                    var notasMatAprov = dataArray.alunos[cod].notas[dataArray.materias[u]];
+                    var resumoAprov = calcularSomaComRecomposicao(notasMatAprov);
 
-                    if (mediaApr == 24) {
+                    if (!resumoAprov.temNota) {
                         tabelaHTML += '<td style="text-align:center;background-color: lightblue ">-</td>';
-                    } else if (mediaApr < 0) {
-                        tabelaHTML += '<td style="text-align:center;background-color: lightblue ">AP</td>';
                     } else {
-                        tabelaHTML += '<td style="text-align:center;background-color: lightblue ">' + mediaApr + '</td>';
+                        var mediaApr = 24 - resumoAprov.soma;
+                        if (mediaApr <= 0) {
+                            tabelaHTML += '<td style="text-align:center;background-color: lightblue ">AP</td>';
+                        } else {
+                            tabelaHTML += '<td style="text-align:center;background-color: lightblue ">' + mediaApr.toFixed(2) + '</td>';
+                        }
                     }
                 }
             }
